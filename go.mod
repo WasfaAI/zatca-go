@@ -1,4 +1,4 @@
-module github.com/Muhammed-Magdy-dev/zatca-go
+module github.com/WasfaAI/zatca-go
 
 go 1.24.2
 

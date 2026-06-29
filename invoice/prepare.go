@@ -7,8 +7,8 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Muhammed-Magdy-dev/zatca-go/cert"
-	"github.com/Muhammed-Magdy-dev/zatca-go/sign"
+	"github.com/WasfaAI/zatca-go/cert"
+	"github.com/WasfaAI/zatca-go/sign"
 )
 
 func PrepareSignedInvoice(input *InvoiceInput, privateKeyPEM []byte, certPEM []byte) ([]byte, error) {

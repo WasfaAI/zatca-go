@@ -9,7 +9,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/Muhammed-Magdy-dev/zatca-go/cert"
+	"github.com/WasfaAI/zatca-go/cert"
 )
 
 func formatFloat2(v float64) string {

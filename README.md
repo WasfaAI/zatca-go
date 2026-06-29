@@ -19,7 +19,7 @@ Go SDK for ZATCA e-invoicing integration (Saudi Arabia)
 ## 📦 Installation
 
 ```bash
-go get github.com/Muhammed-Magdy-dev/zatca-go@latest
+go get github.com/WasfaAI/zatca-go@latest
 ```
 
 ---

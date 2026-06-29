@@ -7,7 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 
-	"github.com/Muhammed-Magdy-dev/zatca-go/cert"
+	"github.com/WasfaAI/zatca-go/cert"
 	"github.com/beevik/etree"
 )
 

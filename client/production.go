@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/Muhammed-Magdy-dev/zatca-go/internal/httpx"
+	"github.com/WasfaAI/zatca-go/internal/httpx"
 )
 
 const productionCSIDPath = "/production/csids"

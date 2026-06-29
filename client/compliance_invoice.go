@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/Muhammed-Magdy-dev/zatca-go/internal/httpx"
+	"github.com/WasfaAI/zatca-go/internal/httpx"
 )
 
 const complianceInvoicePath = "/compliance/invoices"
