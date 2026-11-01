@@ -354,9 +354,11 @@ const invoiceTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 {{- end}}
 </Invoice>`
 
+const InitialPreviousInvoiceHash = "NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ=="
+
 func encodePIH(raw string) string {
-	if raw == "" {
-		raw = "0"
+	if raw == "" || raw == "0" {
+		return InitialPreviousInvoiceHash
 	}
 	_, err := base64.StdEncoding.DecodeString(raw)
 	if err == nil {
