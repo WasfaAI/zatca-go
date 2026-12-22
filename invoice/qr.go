@@ -124,7 +124,6 @@ func PublicKeyBase64FromPrivateKey(privateKeyPEM []byte) (string, error) {
 }
 
 func CertificateSignatureBytesFromCertificate(certBytes []byte) ([]byte, error) {
-	certBytes = bytes.TrimSpace(certBytes)
 	if block, _ := pem.Decode(certBytes); block != nil {
 		certBytes = block.Bytes
 	}

@@ -1,7 +1,6 @@
 package cert
 
 import (
-	"bytes"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -25,7 +24,6 @@ var issuerAttributeNames = map[string]string{
 }
 
 func ParseCertificate(certBytes []byte) (*x509.Certificate, error) {
-	certBytes = bytes.TrimSpace(certBytes)
 	return x509.ParseCertificate(certBytes)
 }
 
