@@ -90,6 +90,8 @@ type tmplData struct {
 	CustomerPostalCode       string
 	CustomerVATNumber        string
 	CustomerRegistrationName string
+	CustomerID               string
+	CustomerIDScheme         string
 	InvoiceTypeName          string
 	TaxableAmountS           string
 	TaxAmountS               string
@@ -220,7 +222,10 @@ const invoiceTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 {{if .HasCustomer}}
 <cac:AccountingCustomerParty>
 <cac:Party>
-<cac:PostalAddress>
+{{if .CustomerID}}<cac:PartyIdentification>
+<cbc:ID schemeID="{{.CustomerIDScheme}}">{{.CustomerID}}</cbc:ID>
+</cac:PartyIdentification>
+{{end}}<cac:PostalAddress>
 <cbc:StreetName>{{.CustomerStreet}}</cbc:StreetName>
 <cbc:BuildingNumber>{{.CustomerBuildingNumber}}</cbc:BuildingNumber>
 <cbc:CitySubdivisionName>{{.CustomerDistrict}}</cbc:CitySubdivisionName>
@@ -230,13 +235,13 @@ const invoiceTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 <cbc:IdentificationCode>SA</cbc:IdentificationCode>
 </cac:Country>
 </cac:PostalAddress>
-<cac:PartyTaxScheme>
+{{if .CustomerVATNumber}}<cac:PartyTaxScheme>
 <cbc:CompanyID>{{.CustomerVATNumber}}</cbc:CompanyID>
 <cac:TaxScheme>
 <cbc:ID>VAT</cbc:ID>
 </cac:TaxScheme>
 </cac:PartyTaxScheme>
-<cac:PartyLegalEntity>
+{{end}}<cac:PartyLegalEntity>
 <cbc:RegistrationName>{{.CustomerRegistrationName}}</cbc:RegistrationName>
 </cac:PartyLegalEntity>
 </cac:Party>
@@ -443,7 +448,7 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 	}
 	hasCustomer := input.Customer != nil &&
 		input.Customer.RegistrationName != "" &&
-		input.Customer.VATNumber != ""
+		(input.Customer.VATNumber != "" || input.Customer.CRN != "")
 
 	var customerStreet string
 	var customerBuildingNumber string
@@ -452,6 +457,8 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 	var customerPostalCode string
 	var customerVATNumber string
 	var customerRegistrationName string
+	var customerID string
+	var customerIDScheme string
 
 	if input.Customer != nil {
 		customerStreet = input.Customer.Street
@@ -461,6 +468,7 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 		customerPostalCode = input.Customer.PostalCode
 		customerVATNumber = input.Customer.VATNumber
 		customerRegistrationName = input.Customer.RegistrationName
+		customerID, customerIDScheme = buyerID(input.Customer)
 	}
 
 	payableRoundingAmount := ""
@@ -517,6 +525,8 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 		CustomerPostalCode:       customerPostalCode,
 		CustomerVATNumber:        customerVATNumber,
 		CustomerRegistrationName: customerRegistrationName,
+		CustomerID:               customerID,
+		CustomerIDScheme:         customerIDScheme,
 		InvoiceTypeName:          invoiceTypeName,
 		TaxableAmountS:           fmt.Sprintf("%.2f", totals.TaxableAmountS),
 		TaxAmountS:               fmt.Sprintf("%.2f", totals.TaxAmountS),
