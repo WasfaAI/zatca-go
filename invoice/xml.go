@@ -25,6 +25,7 @@ type Party struct {
 	District         string
 	City             string
 	PostalCode       string
+	Country          string
 }
 
 type tmplLine struct {
@@ -88,6 +89,7 @@ type tmplData struct {
 	CustomerDistrict         string
 	CustomerCity             string
 	CustomerPostalCode       string
+	CustomerCountry          string
 	CustomerVATNumber        string
 	CustomerRegistrationName string
 	CustomerID               string
@@ -96,7 +98,7 @@ type tmplData struct {
 	TaxableAmountS           string
 	TaxAmountS               string
 	TaxableAmountO           string
-	ReasonCode               string
+	ZeroTax                  zeroTax
 	HasS                     bool
 	HasO                     bool
 	ShowActualDeliveryDate   bool
@@ -227,12 +229,12 @@ const invoiceTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 </cac:PartyIdentification>
 {{end}}<cac:PostalAddress>
 <cbc:StreetName>{{.CustomerStreet}}</cbc:StreetName>
-<cbc:BuildingNumber>{{.CustomerBuildingNumber}}</cbc:BuildingNumber>
-<cbc:CitySubdivisionName>{{.CustomerDistrict}}</cbc:CitySubdivisionName>
-<cbc:CityName>{{.CustomerCity}}</cbc:CityName>
-<cbc:PostalZone>{{.CustomerPostalCode}}</cbc:PostalZone>
-<cac:Country>
-<cbc:IdentificationCode>SA</cbc:IdentificationCode>
+{{if .CustomerBuildingNumber}}<cbc:BuildingNumber>{{.CustomerBuildingNumber}}</cbc:BuildingNumber>
+{{end}}{{if .CustomerDistrict}}<cbc:CitySubdivisionName>{{.CustomerDistrict}}</cbc:CitySubdivisionName>
+{{end}}<cbc:CityName>{{.CustomerCity}}</cbc:CityName>
+{{if .CustomerPostalCode}}<cbc:PostalZone>{{.CustomerPostalCode}}</cbc:PostalZone>
+{{end}}<cac:Country>
+<cbc:IdentificationCode>{{.CustomerCountry}}</cbc:IdentificationCode>
 </cac:Country>
 </cac:PostalAddress>
 {{if .CustomerVATNumber}}<cac:PartyTaxScheme>
@@ -297,11 +299,11 @@ const invoiceTemplate = `<?xml version="1.0" encoding="UTF-8"?>
         <cbc:TaxableAmount currencyID="SAR">{{.TaxableAmountO}}</cbc:TaxableAmount>
         <cbc:TaxAmount currencyID="SAR">0.00</cbc:TaxAmount>
        <cac:TaxCategory>
-    <cbc:ID>O</cbc:ID>
+    <cbc:ID>{{.ZeroTax.Category}}</cbc:ID>
     <cbc:Percent>0.00</cbc:Percent>
 
-   <cbc:TaxExemptionReasonCode>{{.ReasonCode}}</cbc:TaxExemptionReasonCode>
-    <cbc:TaxExemptionReason>Out of scope of VAT</cbc:TaxExemptionReason>
+   <cbc:TaxExemptionReasonCode>{{.ZeroTax.ReasonCode}}</cbc:TaxExemptionReasonCode>
+    <cbc:TaxExemptionReason>{{.ZeroTax.Reason}}</cbc:TaxExemptionReason>
 
     <cac:TaxScheme>
         <cbc:ID>VAT</cbc:ID>
@@ -345,7 +347,7 @@ const invoiceTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 <cbc:Name>{{.ItemName}}</cbc:Name>
 <cac:ClassifiedTaxCategory>
 <cbc:ID>{{.TaxCategoryID}}</cbc:ID>
-{{if eq .TaxCategoryID "S"}}<cbc:Percent>{{.VATPercent}}</cbc:Percent>{{end}}
+{{if ne .TaxCategoryID "O"}}<cbc:Percent>{{.VATPercent}}</cbc:Percent>{{end}}
 <cac:TaxScheme>
 <cbc:ID>VAT</cbc:ID>
 </cac:TaxScheme>
@@ -396,6 +398,7 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 	}
 
 	totals := CalculateTotals(input)
+	zero := zeroTaxOf(input)
 
 	var lines []tmplLine
 	for _, l := range input.Lines {
@@ -420,7 +423,7 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 			ItemName:      l.Name,
 			VATPercent:    fmt.Sprintf("%.2f", l.VATRate),
 			Price:         l.Price,
-			TaxCategoryID: taxCategoryID(l.VATRate),
+			TaxCategoryID: taxCategoryID(l.VATRate, zero),
 			Discounts:     itemDiscounts,
 		})
 	}
@@ -445,17 +448,20 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 
 	if input.IsSimplified {
 		invoiceTypeName = "0200000"
+	} else if input.IsExport {
+		invoiceTypeName = "0100100"
 	}
+	customerVATNumber := buyerVATNumber(input)
 	hasCustomer := input.Customer != nil &&
 		input.Customer.RegistrationName != "" &&
-		(input.Customer.VATNumber != "" || input.Customer.CRN != "")
+		(customerVATNumber != "" || input.Customer.CRN != "")
 
 	var customerStreet string
 	var customerBuildingNumber string
 	var customerDistrict string
 	var customerCity string
 	var customerPostalCode string
-	var customerVATNumber string
+	var customerCountry string
 	var customerRegistrationName string
 	var customerID string
 	var customerIDScheme string
@@ -466,9 +472,9 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 		customerDistrict = input.Customer.District
 		customerCity = input.Customer.City
 		customerPostalCode = input.Customer.PostalCode
-		customerVATNumber = input.Customer.VATNumber
+		customerCountry = input.Customer.countryCode()
 		customerRegistrationName = input.Customer.RegistrationName
-		customerID, customerIDScheme = buyerID(input.Customer)
+		customerID, customerIDScheme = buyerID(input.Customer, customerVATNumber)
 	}
 
 	payableRoundingAmount := ""
@@ -523,6 +529,7 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 		CustomerDistrict:         customerDistrict,
 		CustomerCity:             customerCity,
 		CustomerPostalCode:       customerPostalCode,
+		CustomerCountry:          customerCountry,
 		CustomerVATNumber:        customerVATNumber,
 		CustomerRegistrationName: customerRegistrationName,
 		CustomerID:               customerID,
@@ -534,7 +541,7 @@ func BuildInvoiceXML(input *InvoiceInput) ([]byte, error) {
 		HasS:                     totals.HasS,
 		HasO:                     totals.HasO,
 		ShowActualDeliveryDate:   showActualDeliveryDate,
-		ReasonCode:               getExemptionCode("O"),
+		ZeroTax:                  zero,
 	}
 
 	funcMap := template.FuncMap{
@@ -564,14 +571,4 @@ func BuildSignedPropertiesXML(input *InvoiceInput) ([]byte, error) {
 	)
 
 	return []byte(xmlString), nil
-}
-func getExemptionCode(taxCategory string) string {
-	switch taxCategory {
-	case "O":
-		return "VATEX-SA-OOS"
-	case "E":
-		return "VATEX-SA-29"
-	default:
-		return ""
-	}
 }

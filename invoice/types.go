@@ -20,6 +20,7 @@ type InvoiceInput struct {
 	Lines                     []InvoiceLine
 	InvoiceLevelACs           []AllowanceCharge
 	IsSimplified              bool
+	IsExport                  bool
 	QRCode                    string
 	CertificateHash           string
 	IssuerName                string

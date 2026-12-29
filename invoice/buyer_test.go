@@ -249,3 +249,87 @@ func TestSignedInvoiceCoversTheBuyerID(t *testing.T) {
 		t.Fatalf("qr = %q, %v", input.QRCode, err)
 	}
 }
+
+func testExport(vat string) *InvoiceInput {
+	input := testInput(&Party{
+		VATNumber:        vat,
+		CRN:              "12345-1",
+		RegistrationName: "شركة بحرينية تجريبية",
+		Street:           "شارع تجريبي",
+		City:             "المنامة",
+		Country:          "BH",
+	})
+	input.IsExport = true
+	input.Lines[0].VATRate = 0
+	return input
+}
+
+func TestExportInvoiceBuyer(t *testing.T) {
+	for name, vat := range map[string]string{"no vat number": "", "foreign vat number": "200000000000002"} {
+		t.Run(name, func(t *testing.T) {
+			doc := buildInvoice(t, testExport(vat))
+			if got := doc.FindElement("/Invoice/InvoiceTypeCode").SelectAttrValue("name", ""); got != "0100100" {
+				t.Fatalf("export type = %q", got)
+			}
+			for path, want := range map[string]string{
+				"/PartyIdentification/ID":                   "12345-1",
+				"/PartyLegalEntity/RegistrationName":        "شركة بحرينية تجريبية",
+				"/PostalAddress/StreetName":                 "شارع تجريبي",
+				"/PostalAddress/CityName":                   "المنامة",
+				"/PostalAddress/Country/IdentificationCode": "BH",
+			} {
+				if got := textAt(doc, buyerPath+path); got != want {
+					t.Fatalf("%s = %q, want %q", path, got, want)
+				}
+			}
+			if got := doc.FindElement(buyerPath+"/PartyIdentification/ID").SelectAttrValue("schemeID", ""); got != "OTH" {
+				t.Fatalf("buyer id scheme = %q", got)
+			}
+			for _, path := range []string{
+				"/PartyTaxScheme",
+				"/PostalAddress/BuildingNumber",
+				"/PostalAddress/CitySubdivisionName",
+				"/PostalAddress/PostalZone",
+			} {
+				if doc.FindElement(buyerPath+path) != nil {
+					t.Fatalf("%s written on an export invoice", path)
+				}
+			}
+		})
+	}
+}
+
+func TestZeroTaxCategory(t *testing.T) {
+	local := testInput(testBuyer("", "1010000000"))
+	local.Lines[0].VATRate = 0
+	tests := []struct {
+		name    string
+		input   *InvoiceInput
+		want    zeroTax
+		percent string
+	}{
+		{name: "export", input: testExport(""), want: exportOfServices, percent: "0.00"},
+		{name: "local", input: local, want: outOfScope},
+	}
+	const category = "/Invoice/TaxTotal/TaxSubtotal/TaxCategory"
+	const line = "/Invoice/InvoiceLine/Item/ClassifiedTaxCategory"
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc := buildInvoice(t, tt.input)
+			for path, want := range map[string]string{
+				category + "/ID":                            tt.want.Category,
+				category + "/Percent":                       "0.00",
+				category + "/TaxExemptionReasonCode":        tt.want.ReasonCode,
+				category + "/TaxExemptionReason":            tt.want.Reason,
+				line + "/ID":                                tt.want.Category,
+				line + "/Percent":                           tt.percent,
+				"/Invoice/TaxTotal/TaxAmount":               "0.00",
+				"/Invoice/LegalMonetaryTotal/PayableAmount": "100.00",
+			} {
+				if got := textAt(doc, path); got != want {
+					t.Fatalf("%s = %q, want %q", path, got, want)
+				}
+			}
+		})
+	}
+}

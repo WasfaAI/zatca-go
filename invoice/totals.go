@@ -2,6 +2,32 @@ package invoice
 
 import "math"
 
+type zeroTax struct {
+	Category   string
+	ReasonCode string
+	Reason     string
+}
+
+var (
+	outOfScope = zeroTax{
+		Category:   "O",
+		ReasonCode: "VATEX-SA-OOS",
+		Reason:     "Out of scope of VAT",
+	}
+	exportOfServices = zeroTax{
+		Category:   "Z",
+		ReasonCode: "VATEX-SA-33",
+		Reason:     "Export of services",
+	}
+)
+
+func zeroTaxOf(input *InvoiceInput) zeroTax {
+	if input.IsExport {
+		return exportOfServices
+	}
+	return outOfScope
+}
+
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100
 }
@@ -123,9 +149,9 @@ func CalculateTotals(input *InvoiceInput) InvoiceTotals {
 	}
 }
 
-func taxCategoryID(vatRate float64) string {
+func taxCategoryID(vatRate float64, zero zeroTax) string {
 	if vatRate > 0 {
 		return "S"
 	}
-	return "O"
+	return zero.Category
 }
